@@ -2,6 +2,8 @@
 
 Landing page de rolagem cinematográfica do **Atacadão de Suplemento** (Brasília, DF). Um pote 3D da marca atravessa a página inteira, preso à rolagem, em cenas longas.
 
+**No ar:** https://atacadao-de-suplementos-landing-page-iterativa.vercel.app (publica sozinho a cada push na `main`, via Vercel).
+
 Site estático (HTML, CSS e JS), sem etapa de build. Bibliotecas por CDN: Three.js 0.170, GSAP 3.12 e Lenis 1.1.
 
 ## Rodar localmente
