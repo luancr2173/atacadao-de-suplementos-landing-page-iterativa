@@ -102,14 +102,18 @@ export async function createScene(canvas, onStep = () => {}) {
   const minDpr = Math.min(maxDpr, innerWidth < 768 ? 1.5 : 1);   // nunca fica borrado
   let dpr = maxDpr; renderer.setPixelRatio(dpr);
   const perf = { t: 0, n: 0, sum: 0 };
+  let changes = 0, vote = 0;
   function adapt(now) {
-    if (perf.t) { perf.sum += now - perf.t; perf.n++; }
-    perf.t = now;
-    if (perf.n < 45) return;
+    const dt = perf.t ? now - perf.t : 0; perf.t = now;
+    if (dt > 0 && dt < 100) { perf.sum += dt; perf.n++; }   // pausas (pote fora de cena, aba oculta) não contam como lentidão
+    if (perf.n < 60 || changes >= 3) return;
     const avg = perf.sum / perf.n; perf.n = perf.sum = 0;
     // navegadores dentro de apps (WhatsApp, Instagram) rodam a 30 quadros/s de propósito: isso não é engasgo
-    const next = avg > 42 ? Math.max(minDpr, dpr - .25) : (avg < 20 ? Math.min(maxDpr, dpr + .25) : dpr);
-    if (next !== dpr) { dpr = next; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); }
+    const want = avg > 42 ? -1 : (avg < 20 ? 1 : 0);
+    vote = want && want === Math.sign(vote) ? vote + want : want;   // precisa de 2 medições seguidas concordando
+    if (Math.abs(vote) < 2) return;
+    const next = Math.min(maxDpr, Math.max(minDpr, dpr + .25 * Math.sign(vote))); vote = 0;
+    if (next !== dpr) { dpr = next; changes++; renderer.setPixelRatio(dpr); renderer.setSize(cw, ch, false); }  // o render vem logo em seguida, no mesmo quadro
   }
   renderer.toneMapping = THREE.NoToneMapping;          // ACES desbota o vermelho para rosa
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -183,10 +187,17 @@ export async function createScene(canvas, onStep = () => {}) {
   // co: [x, y, rx, ry, rz, s] → x/y em fração da meia-largura/meia-altura visíveis; s = altura do pote / altura da tela
   const S = { co: [0, 0, 0, 0, 0, .6], spin: 0, b: 0, c1: 0, c2: 0, B: [.42, -.15, .42], C: [.72, -.15, .42], hover: [0, 0], open: 0 };
   let aspect = 1, halfH = 1, halfW = 1;
+  // no celular, a barra de endereço muda só a altura: o 3D mantém o tamanho (redimensionar apaga o desenho e pisca)
+  const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  let cw = 0, ch = 0, ready = false, wasHidden = false;
   const resize = () => {
-    const w = innerWidth, h = innerHeight; aspect = w / h;
+    const w = innerWidth;
+    if (TOUCH && w === cw && ch) return;
+    const h = innerHeight; cw = w; ch = h; aspect = w / h;
+    if (TOUCH) canvas.style.height = h + 'px';
     renderer.setSize(w, h, false); camera.aspect = aspect; camera.updateProjectionMatrix();
     halfH = Math.tan(THREE.MathUtils.degToRad(15)) * DIST; halfW = halfH * aspect;
+    if (ready) { wasHidden = false; render(); }        // repinta na hora, sem quadro vazio
   };
   addEventListener('resize', resize); resize();
   const toWorld = (s) => s * 2 * halfH / POT_H;
@@ -205,12 +216,12 @@ export async function createScene(canvas, onStep = () => {}) {
     p.root.rotation.set(rx, ry, rz);
     p.root.scale.setScalar(Math.max(sc, .0001));
   }
-  let wasHidden = false;
   function render() {
     const [x, y, rx, ry, rz, s] = S.co;
     // pote fora de cena: limpa uma vez e para de desenhar (alivia o celular na galeria e nas categorias)
     const hidden = s < .002 && S.c1 * S.B[2] < .002 && S.c2 * S.C[2] < .002;
     if (hidden && wasHidden) return;
+    adapt(performance.now());
     wasHidden = hidden;
     const o = S.open;
     place(main, x, y - o * .12, rx + S.hover[1] * .3 + o * .42, ry + S.spin, rz - S.hover[0] * .3, s);
@@ -223,8 +234,7 @@ export async function createScene(canvas, onStep = () => {}) {
     place(potB, S.B[0], S.B[1], 0, S.spin, 0, S.B[2] * S.c1);
     place(potC, S.C[0], S.C[1], 0, S.spin, 0, S.C[2] * S.c2);
     renderer.render(scene, camera);
-    adapt(performance.now());
   }
-  onStep(1);
+  onStep(1); ready = true;
   return { S, render, hit, setLine: (t) => mainLabel.set(t) };
 }
