@@ -97,8 +97,18 @@ const lathe = (P, seg = 96) => { const g = new THREE.LatheGeometry(P.map(([x, y]
 
 export async function createScene(canvas, onStep = () => {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  const dpr = Math.min(devicePixelRatio, innerWidth < 768 ? 1.25 : 2);
-  renderer.setPixelRatio(dpr);
+  // resolução: teto por aparelho e ajuste automático se os quadros ficarem lentos
+  const maxDpr = Math.min(devicePixelRatio, innerWidth < 768 ? 1.25 : 1.5);
+  let dpr = maxDpr; renderer.setPixelRatio(dpr);
+  const perf = { t: 0, n: 0, sum: 0 };
+  function adapt(now) {
+    if (perf.t) { perf.sum += now - perf.t; perf.n++; }
+    perf.t = now;
+    if (perf.n < 45) return;
+    const avg = perf.sum / perf.n; perf.n = perf.sum = 0;
+    const next = avg > 24 ? Math.max(.75, dpr - .25) : (avg < 14 ? Math.min(maxDpr, dpr + .25) : dpr);
+    if (next !== dpr) { dpr = next; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); }
+  }
   renderer.toneMapping = THREE.NoToneMapping;          // ACES desbota o vermelho para rosa
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
@@ -125,8 +135,8 @@ export async function createScene(canvas, onStep = () => {}) {
   const capGeo = new THREE.CircleGeometry(.7, 64);
   const ringGeo = new THREE.TorusGeometry(1.06, .022, 12, 128);
 
-  const bodyMat = new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, color: 0x0e0e11, roughness: .38, metalness: 0, clearcoat: .5, clearcoatRoughness: .3, envMapIntensity: .8 });
-  const lidMat = new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, color: 0x141418, roughness: .45, clearcoat: .4, clearcoatRoughness: .4, envMapIntensity: .7 });
+  const bodyMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x0e0e11, roughness: .3, metalness: 0, envMapIntensity: 1 });
+  const lidMat = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, color: 0x141418, roughness: .4, envMapIntensity: .85 });
   const ringMat = new THREE.MeshStandardMaterial({ color: 0xE5231B, roughness: .4, envMapIntensity: .4 });
   const mainLabel = makeLabel(logoW, 'brand');
   const freeLabel = makeLabel(logoW, 'free');
@@ -151,7 +161,7 @@ export async function createScene(canvas, onStep = () => {}) {
     const lidOut = new THREE.Group(); lidOut.position.y = LID_Y; lidOut.rotation.order = 'YXZ'; g.add(lidOut);
     const lid = new THREE.Group(); lidOut.add(lid);
     const lidMesh = new THREE.Mesh(lidGeo, lidMat); lidMesh.position.y = -LID_Y; lid.add(lidMesh);
-    const lab = new THREE.Mesh(labelGeo, new THREE.MeshPhysicalMaterial({ map: label.t, roughness: .42, clearcoat: .5, clearcoatRoughness: .25, envMapIntensity: .45 }));
+    const lab = new THREE.Mesh(labelGeo, new THREE.MeshStandardMaterial({ map: label.t, roughness: .34, envMapIntensity: .5 }));
     lab.position.y = 1.12; g.add(lab);
     const ring = new THREE.Mesh(ringGeo, ringMat); ring.rotation.x = Math.PI / 2; ring.position.y = 2.2 - LID_Y; lid.add(ring); // faz parte da tampa
     const cap = new THREE.Mesh(capGeo, new THREE.MeshStandardMaterial({ map: capTex, roughness: .5, envMapIntensity: .4 }));
@@ -211,6 +221,7 @@ export async function createScene(canvas, onStep = () => {}) {
     place(potB, S.B[0], S.B[1], 0, S.spin, 0, S.B[2] * S.c1);
     place(potC, S.C[0], S.C[1], 0, S.spin, 0, S.C[2] * S.c2);
     renderer.render(scene, camera);
+    adapt(performance.now());
   }
   onStep(1);
   return { S, render, hit, setLine: (t) => mainLabel.set(t) };

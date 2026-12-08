@@ -11,15 +11,15 @@ const wa = (t) => WA + encodeURIComponent(t);
 
 /* ---------- conteúdo ---------- */
 const CATS = [
-  { n: 'Proteínas', d: 'Whey concentrado, isolado e proteína de carne para bater a meta do dia.', img: 'isobeef.jpg' },
-  { n: 'Creatina', d: 'Pura, em pó ou cápsula, das marcas que você já conhece.', img: 'prateleira.jpg' },
-  { n: 'Pré-treino', d: 'Energia e foco para o treino render.', img: 'pre-treino.jpg' },
+  { n: 'Proteínas', d: 'Whey concentrado, isolado e proteína de carne para bater a meta do dia.', img: 'isobeef.webp' },
+  { n: 'Creatina', d: 'Pura, em pó ou cápsula, das marcas que você já conhece.', img: 'prateleira.webp' },
+  { n: 'Pré-treino', d: 'Energia e foco para o treino render.', img: 'pre-treino.webp' },
   { n: 'Termogênicos', d: 'Para quem está na fase de definição.', img: '' },
-  { n: 'Aminoácidos', d: 'Glutamina, BCAA e companhia para a recuperação.', img: 'team-as.jpg' },
-  { n: 'Vitaminas e saúde', d: 'Multivitamínicos, ômega 3 e o básico do dia a dia.', img: 'cliente-cesta.jpg' },
+  { n: 'Aminoácidos', d: 'Glutamina, BCAA e companhia para a recuperação.', img: 'team-as.webp' },
+  { n: 'Vitaminas e saúde', d: 'Multivitamínicos, ômega 3 e o básico do dia a dia.', img: 'cliente-cesta.webp' },
 ];
 $('#ct-track').innerHTML = CATS.map((c, i) => `<a class="ct${c.img ? '' : ' solid'}" href="${wa(`Oi! Quero saber o preço do dia de ${c.n.toLowerCase()}.`)}">` +
-  (c.img ? `<img src="img/${c.img}" alt="" loading="lazy">` : '<span class="big" aria-hidden="true">%</span>') +
+  (c.img ? `<img src="img/${c.img}" alt="" loading="lazy" decoding="async" draggable="false">` : '<span class="big" aria-hidden="true">%</span>') +
   `<span class="num">0${i + 1}</span><h3>${c.n}</h3><p>${c.d}</p><span class="go">Pedir o preço do dia <svg><use href="#arr"/></svg></span></a>`).join('');
 
 const STORES = [['Asa Norte', '304 Norte'], ['Asa Norte', '406/407 Norte'], ['Asa Norte', '511 Norte'], ['Asa Sul', '107 Sul']];
@@ -212,7 +212,7 @@ $$('#mmenu a').forEach(a => a.addEventListener('click', () => { document.body.cl
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) menuBtn.click(); });
 
 /* ---------- rolagem suave + loop ---------- */
-const lenis = (!RM && window.Lenis) ? new Lenis({ lerp: .09, smoothWheel: true }) : null;
+const lenis = (!RM && window.Lenis) ? new Lenis({ lerp: .1, smoothWheel: true, wheelMultiplier: .9 }) : null;
 $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
   const t = $(a.getAttribute('href')); if (!t) return; e.preventDefault();
   if (!lenis) return t.scrollIntoView();
@@ -309,7 +309,8 @@ function updateNav(y) {
 }
 
 let blurIn = 1, lastIdx = -1, spin = 0, lastDi = -1;
-const DOTS = $$('.pq-dots i'), HERO = $('#hero .stick');
+const DOTS = $$('.pq-dots i'), HERO = $('#hero .stick'), GLOW = $('#glow'), GL = $('#gl');
+let lastGx = null, lastFl = null;
 const clock = { t0: performance.now() };
 function frame(time) {
   lenis && lenis.raf(time);
@@ -339,8 +340,8 @@ function frame(time) {
     S.co = st.co; S.b = st.b; S.c1 = st.c1; S.c2 = st.c2;
     const C = mob ? CLONES.m : CLONES.d; S.B = C.B; S.C = C.C;
     S.hover = [hover.x, hover.y]; S.open = lidState.open;
-    $('#gl').style.filter = blurIn > .01 ? `blur(${blurIn * 22}px)` : '';
-    $('#glow').style.setProperty('--gx', `${50 + st.co[0] * 50}%`);
+    const fl = blurIn > .01 ? `blur(${(blurIn * 22).toFixed(1)}px)` : ''; if (fl !== lastFl) { lastFl = fl; GL.style.filter = fl; }
+    const gx = Math.round(st.co[0] * 50 * innerWidth / 100); if (gx !== lastGx) { lastGx = gx; GLOW.style.transform = `translate3d(${gx}px,0,0)`; }
     scene.render();
   }
   requestAnimationFrame(frame);

@@ -42,6 +42,8 @@ Com o servidor local rodando:
 ```bash
 python3 tools/revisar.py "hero:0,preco:.6,prateleira:.5,porque:.5,leve3:.6,categorias:.5,objetivo:.5,lojas:0"   # desktop, tablet, celular
 python3 tools/vazio.py 390 844     # procura quadros vazios na rolagem
+python3 tools/perf.py http://localhost:8765/ 390 844   # peso da página e fluidez da rolagem
+python3 tools/touch.py && python3 tools/tapios.py     # toque no celular (deslizar e abrir o pote)
 ```
 
 ## Conteúdo
