@@ -156,22 +156,20 @@ let galIdx = -1;
 /* ---------- interações ---------- */
 let scene = null;
 const hover = { x: 0, y: 0, tx: 0, ty: 0 };
-// tampa: abre ao passar o mouse (ou ao tocar, no celular) e fecha ao sair
+// tampa: um clique (ou toque) no pote abre, outro clique fecha
 const lidState = { open: 0, want: 0 };
 function setOpen(v) {
   if (v === lidState.want) return; lidState.want = v;
   gsap.to(lidState, { open: v, duration: v ? .75 : .55, ease: v ? 'back.out(1.4)' : 'power3.inOut', overwrite: true });
 }
-addEventListener('pointermove', e => {
-  if (!scene || e.pointerType === 'touch') return;
-  const on = scene.hit(e.clientX, e.clientY);
-  setOpen(on ? 1 : 0);
-  document.body.style.cursor = on ? 'pointer' : '';
+addEventListener('pointermove', e => {   // só o cursor avisa que dá para clicar
+  if (!scene || e.pointerType !== 'mouse') return;
+  const over = !e.target.closest('a,button,input,label,.ct') && scene.hit(e.clientX, e.clientY);
+  document.body.style.cursor = over ? 'pointer' : '';
 }, { passive: true });
-document.documentElement.addEventListener('mouseleave', () => setOpen(0));
-addEventListener('pointerdown', e => {
-  if (!scene || e.pointerType === 'mouse' || e.target.closest('a,button,input,label,.ct')) return;
-  if (scene.hit(e.clientX, e.clientY)) setOpen(lidState.want ? 0 : 1); else setOpen(0);
+addEventListener('click', e => {
+  if (!scene || e.target.closest('a,button,input,label,.ct,#mmenu')) return;
+  if (scene.hit(e.clientX, e.clientY)) setOpen(lidState.want ? 0 : 1);
 });
 addEventListener('scroll', () => { if (lidState.want && matchMedia('(hover: none)').matches) setOpen(0); }, { passive: true });
 addEventListener('pointermove', e => {
