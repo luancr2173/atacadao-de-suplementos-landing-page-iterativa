@@ -44,6 +44,7 @@ python3 tools/revisar.py "hero:0,preco:.6,prateleira:.5,porque:.5,leve3:.6,categ
 python3 tools/vazio.py 390 844     # procura quadros vazios na rolagem
 python3 tools/perf.py http://localhost:8765/ 390 844   # peso da página e fluidez da rolagem
 python3 tools/touch.py && python3 tools/tapios.py     # toque no celular (deslizar e abrir o pote)
+python3 tools/slow.py 390 664 wa                       # rolagem lenta no celular: cena por cena, sem pular
 ```
 
 ## Conteúdo

@@ -47,37 +47,55 @@ const progressOf = (s, y) => clamp((y - s.top) / span(s));
 // co: [x, y, rx, ry, rz, s] — x/y em fração da meia-tela (−1..1), s = altura do pote / altura da tela
 // [seção, p, desktop, celular]; toda entrada com co traz as duas versões
 const KEYS = [
-  ['hero', 0, { co: [.42, .07, .06, 0, -.05, .56], b: 0, c1: 0, c2: 0, lock: 0 }, { co: [0, .4, .06, 0, -.05, .34] }],
-  ['preco', 0, { co: [.42, .07, .06, 0, -.05, .56] }, { co: [0, .4, .06, 0, -.05, .34] }],
-  ['preco', .14, { co: [0, -.2, .55, 0, .18, .44] }, { co: [0, .3, .55, 0, .18, .34] }],
-  ['preco', .3, { co: [0, -.2, 0, 0, 0, .46], lock: .6 }, { co: [0, .3, 0, 0, 0, .36] }],
-  ['preco', .9, { co: [0, -.2, 0, 0, 0, .46] }, { co: [0, .3, 0, 0, 0, .36] }],
-  ['prateleira', .02, { co: [0, -.2, 1.2, 0, .5, 0], lock: 0 }, { co: [0, .3, 1.2, 0, .5, 0] }],
-  ['prateleira', 1, { co: [.5, 0, 0, 0, 0, 0] }, { co: [0, .45, 0, 0, 0, 0] }],
-  ['porque', .05, { co: [.5, 0, 0, 0, 0, .58], lock: .6 }, { co: [0, .45, 0, 0, 0, .3] }],
+  ['hero', 0, { co: [.42, .07, .06, 0, -.05, .56], b: 0, c1: 0, c2: 0, lock: 0 }, { co: [0, 0, .06, 0, -.05, 0], fit: [null, '.hero-copy', .4] }],
+  ['preco', 0, { co: [.42, .07, .06, 0, -.05, .56] }, { co: [0, 0, .06, 0, -.05, 0], fit: [null, '.hero-copy', .4] }],
+  ['preco', .14, { co: [0, -.2, .55, 0, .18, .44] }, { co: [0, 0, .55, 0, .18, 0], fit: [null, '#pc-head', .4] }],
+  ['preco', .3, { co: [0, -.2, 0, 0, 0, .46], lock: .6 }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#pc-head', .42] }],
+  ['preco', .9, { co: [0, -.2, 0, 0, 0, .46] }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#pc-head', .42] }],
+  ['prateleira', .02, { co: [0, -.2, 1.2, 0, .5, 0], lock: 0 }, { co: [0, 0, 1.2, 0, .5, 0], fit: [null, '#pc-head', .42, 0] }],
+  ['prateleira', 1, { co: [.5, 0, 0, 0, 0, 0] }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#pq-panel', .36, 0] }],
+  ['porque', .05, { co: [.5, 0, 0, 0, 0, .58], lock: .6 }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#pq-panel', .36] }],
   ['porque', .12, { b: 1 }],
-  ['porque', .3, { b: 1, co: [.5, 0, 0, 0, 0, .58] }, { co: [0, .45, 0, 0, 0, .3] }],
-  ['porque', .38, { b: 0, co: [.18, -.08, 0, 0, 0, .42] }, { co: [0, .1, 0, 0, 0, .26] }],
-  ['porque', .64, { co: [.18, -.08, 0, 0, 0, .42] }, { co: [0, .1, 0, 0, 0, .26] }],
-  ['porque', .72, { co: [.08, .25, 0, 0, 0, .36] }, { co: [0, .1, 0, 0, 0, 0] }],
-  ['porque', .95, { co: [.08, .25, 0, 0, 0, .36] }, { co: [0, .1, 0, 0, 0, 0] }],
-  ['leve3', .1, { co: [.04, -.12, 0, 0, 0, .34], lock: 1 }, { co: [-.64, .42, 0, 0, 0, .17] }],
+  ['porque', .3, { b: 1, co: [.5, 0, 0, 0, 0, .58] }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#pq-panel', .36] }],
+  ['porque', .38, { b: 0, co: [.18, -.08, 0, 0, 0, .42] }, { co: [0, 0, 0, 0, 0, 0], fit: ['#pq-chat', '#pq-panel', .3] }],
+  ['porque', .64, { co: [.18, -.08, 0, 0, 0, .42] }, { co: [0, 0, 0, 0, 0, 0], fit: ['#pq-chat', '#pq-panel', .3] }],
+  ['porque', .72, { co: [.08, .25, 0, 0, 0, .36] }, { co: [0, 0, 0, 0, 0, 0], fit: ['#pq-chat', '#pq-panel', .3, 0] }],
+  ['porque', .95, { co: [.08, .25, 0, 0, 0, .36] }, { co: [0, 0, 0, 0, 0, 0], fit: ['#pq-chat', '#pq-panel', .3, 0] }],
+  ['leve3', .1, { co: [.04, -.12, 0, 0, 0, .34], lock: 1 }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#lv-eq', .3, 1, 'trio'] }],
   ['leve3', .25, { c1: 1 }],
   ['leve3', .42, { c2: 1 }],
-  ['leve3', .92, { c1: 1, c2: 1, co: [.04, -.12, 0, 0, 0, .34] }, { co: [-.64, .42, 0, 0, 0, .17] }],
-  ['categorias', .04, { c1: 0, c2: 0, lock: 0, co: [.04, -.12, 0, 0, 0, 0] }, { co: [-.64, .42, 0, 0, 0, 0] }],
-  ['categorias', .92, { co: [0, -.09, 0, 0, 0, 0] }, { co: [0, .49, 0, 0, 0, 0] }],
-  ['objetivo', .04, { co: [0, -.09, 0, 0, 0, .38], lock: 1 }, { co: [0, .49, 0, 0, 0, .3] }],
-  ['objetivo', .9, { co: [0, -.09, 0, 0, 0, .38] }, { co: [0, .49, 0, 0, 0, .3] }],
-  ['objetivo', 1, { co: [0, -.09, 0, 0, 0, 0], lock: 0 }, { co: [0, .49, 0, 0, 0, 0] }],
+  ['leve3', .92, { c1: 1, c2: 1, co: [.04, -.12, 0, 0, 0, .34] }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#lv-eq', .3, 1, 'trio'] }],
+  ['categorias', .04, { c1: 0, c2: 0, lock: 0, co: [.04, -.12, 0, 0, 0, 0] }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#lv-eq', .3, 0, 'trio'] }],
+  ['categorias', .92, { co: [0, -.09, 0, 0, 0, 0] }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#ob-head', .38, 0] }],
+  ['objetivo', .04, { co: [0, -.09, 0, 0, 0, .38], lock: 1 }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#ob-head', .38] }],
+  ['objetivo', .9, { co: [0, -.09, 0, 0, 0, .38] }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#ob-head', .38] }],
+  ['objetivo', 1, { co: [0, -.09, 0, 0, 0, 0], lock: 0 }, { co: [0, 0, 0, 0, 0, 0], fit: [null, '#ob-head', .38, 0] }],
 ];
 const CLONES = { d: { B: [.41, -.12, .34], C: [.78, -.12, .34] }, m: { B: [0, .42, .17], C: [.64, .42, .17] } };
 let track = [];
+// encaixa o pote (celular) entre o cabeçalho (ou um elemento) e o topo do texto da cena, medidos de verdade
+const HEAD_H = 64, POT_W = .86, POT_PERSP = 1.1;
+function fitCo(co, [topSel, botSel, maxS, scale = 1, mode]) {
+  const H = vh, W = innerWidth, q = (sel) => $(sel);
+  const top = topSel ? q(topSel).offsetTop + q(topSel).offsetHeight + 10 : HEAD_H + 6;
+  const bot = q(botSel).offsetTop - 14;
+  let hPx = Math.max(60, Math.min((bot - top) / POT_PERSP, maxS * H));
+  if (mode === 'trio') hPx = Math.min(hPx, (W * .94 - 16) / (3 * POT_W));    // 3 potes lado a lado
+  else hPx = Math.min(hPx, W * .9 / POT_W);
+  const yc = top + (bot - top) / 2, s = hPx / H, y = 1 - 2 * yc / H;
+  if (mode === 'trio') {
+    const d = (hPx * POT_W + 8) / (W / 2);
+    CLONES.m.B = [0, y, s]; CLONES.m.C = [d, y, s];
+    return [-d, y, co[2], co[3], co[4], s * scale];
+  }
+  return [co[0], y, co[2], co[3], co[4], s * scale];
+}
 function buildKeys() {
   let prev = {};
   track = KEYS.map(([id, p, v, vm]) => {
     const s = byId[id];
-    prev = JSON.parse(JSON.stringify({ ...prev, ...v, ...(mob && vm ? vm : {}) }));
+    if (mob && vm && vm.fit) vm = { ...vm, co: fitCo(vm.co, vm.fit) };
+    prev = JSON.parse(JSON.stringify({ ...prev, ...v, ...(mob && vm ? vm : {}) })); delete prev.fit;
     return { y: s.top + p * span(s), v: prev };
   });
 }
@@ -212,7 +230,8 @@ $$('#mmenu a').forEach(a => a.addEventListener('click', () => { document.body.cl
 addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) menuBtn.click(); });
 
 /* ---------- rolagem suave + loop ---------- */
-const lenis = (!RM && window.Lenis) ? new Lenis({ lerp: .1, smoothWheel: true, wheelMultiplier: .9 }) : null;
+let ctDragX = false, ctWasX = false;   // arraste lateral na faixa de categorias
+const lenis = (!RM && window.Lenis) ? new Lenis({ lerp: .1, smoothWheel: true, wheelMultiplier: .9, syncTouch: TOUCH, syncTouchLerp: .12, touchInertiaMultiplier: 12, virtualScroll: () => !ctDragX }) : null;
 $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
   const t = $(a.getAttribute('href')); if (!t) return; e.preventDefault();
   if (!lenis) return t.scrollIntoView();
@@ -239,6 +258,16 @@ const stopY = () => (mob ? STOPS_M : STOPS_D).flatMap(([id, p]) => p === 'cards'
   .map(([id, p]) => Math.round(byId[id].top + (id === 'time' ? 0 : p * span(byId[id]))));
 let dir = 1, idleT = 0, autoTo = null, touching = false, forceDir = 0;
 function cancelGlide() { clearTimeout(idleT); if (autoTo !== null && lenis) { lenis.stop(); lenis.start(); } autoTo = null; }
+function glideFrom(y0) {
+  const d0 = forceDir || dir, y = lenis.targetScroll, ys = stopY();
+  const base = d0 > 0 ? Math.max(y0, y - vh * .9) : Math.min(y0, y + vh * .9);   // arrasto longo: conta a partir de onde chegou
+  const next = d0 > 0 ? ys.find(v => v > base + 4) : [...ys].reverse().find(v => v < base - 4);
+  forceDir = 0;
+  if (next === undefined) return;
+  autoTo = next;
+  const d = Math.abs(next - scrollY) / vh;
+  lenis.scrollTo(next, { duration: clamp(.5 + d * .35, .55, 1.3), easing: t => 1 - Math.pow(1 - t, 3), onComplete: () => { autoTo = null; } });
+}
 function glide() {
   if (!lenis || touching || autoTo !== null || document.body.classList.contains('menu-open')) return;
   const y = scrollY, ys = stopY(), last = ys[ys.length - 1];
@@ -260,8 +289,17 @@ if (lenis) {
   });
   // a pessoa mexeu de novo: devolve o controle na hora
   let ty0 = 0;
-  addEventListener('touchstart', e => { touching = true; ty0 = scrollY; cancelGlide(); }, { passive: true });
-  addEventListener('touchend', () => { touching = false; clearTimeout(idleT); if (Math.abs(scrollY - ty0) > 8) idleT = setTimeout(glide, 320); }, { passive: true });
+  // nas cenas, o Lenis controla o toque (sem inércia nativa que atravessa várias cenas); depois delas, rolagem nativa
+  const inScenes = () => { const ys = stopY(); return scrollY < ys[ys.length - 1] - 4; };
+  addEventListener('touchstart', e => { touching = true; ty0 = scrollY; cancelGlide(); if (lenis) lenis.options.syncTouch = TOUCH && inScenes(); }, { passive: true });
+  addEventListener('touchend', () => {
+    if (ctWasX) { ctWasX = false; touching = false; return; }   // a faixa de categorias já cuidou do arraste
+    touching = false; clearTimeout(idleT);
+    const moved = (lenis ? lenis.targetScroll : scrollY) - ty0;
+    if (Math.abs(moved) <= 8) return;
+    if (lenis && lenis.options.syncTouch) { forceDir = moved > 0 ? 1 : -1; requestAnimationFrame(() => { autoTo = null; glideFrom(ty0); }); }
+    else idleT = setTimeout(glide, 320);
+  }, { passive: true });
   addEventListener('touchcancel', () => { touching = false; }, { passive: true });
   ['wheel', 'keydown'].forEach(ev => addEventListener(ev, () => { if (autoTo !== null) cancelGlide(); }, { passive: true }));
 }
@@ -277,6 +315,7 @@ if (lenis) {
     const dx = x - drag.x, dy = y - drag.y;
     if (!drag.mode && Math.hypot(dx, dy) > 6) drag.mode = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
     if (drag.mode !== 'x') return;
+    ctDragX = true;
     if (e.cancelable) e.preventDefault();
     moved = true; touching = true; cancelGlide();
     const s = byId.categorias, lo = s.top + CT.p0 * span(s) - 2, hi = s.top + CT.p1 * span(s) + 2;
@@ -284,7 +323,7 @@ if (lenis) {
     drag.dir = dx < 0 ? 1 : -1; go(ny);
   };
   const end = () => {
-    if (!drag) return; const wasX = drag.mode === 'x'; if (wasX) forceDir = drag.dir || 0; drag = null; touching = false;
+    if (!drag) return; const wasX = drag.mode === 'x'; if (wasX) forceDir = drag.dir || 0; drag = null; touching = false; ctDragX = false; ctWasX = wasX;
     tr.classList.remove('dragging');
     if (wasX) { clearTimeout(idleT); idleT = setTimeout(glide, 60); }
   };
@@ -354,6 +393,7 @@ const toLoad = (v) => gsap.to(loader, { p: v, duration: .45, onUpdate: () => { b
 layout(); buildTimelines();
 let rz; addEventListener('resize', () => { if (TOUCH && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(() => { const was = mob; layout(); if (was !== mob) buildTimelines(); else TRIG.forEach(t => t.on = null), secs.forEach(s => s.tl && s.tl.invalidate()); secs.forEach(s => s.p = -1); }, 120); });
 await document.fonts.ready.catch(() => {});
+layout(); secs.forEach(s => s.p = -1);
 try { scene = await createScene($('#gl'), v => toLoad(v * .9)); setGoal(obIn.value); }
 catch (err) { console.warn('WebGL indisponível — seguindo sem 3D', err); document.body.classList.add('no3d'); }
 requestAnimationFrame(frame);

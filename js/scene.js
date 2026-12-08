@@ -98,7 +98,8 @@ const lathe = (P, seg = 96) => { const g = new THREE.LatheGeometry(P.map(([x, y]
 export async function createScene(canvas, onStep = () => {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   // resolução: teto por aparelho e ajuste automático se os quadros ficarem lentos
-  const maxDpr = Math.min(devicePixelRatio, innerWidth < 768 ? 1.25 : 1.5);
+  const maxDpr = Math.min(devicePixelRatio, innerWidth < 768 ? 1.75 : 1.5);
+  const minDpr = Math.min(maxDpr, innerWidth < 768 ? 1.5 : 1);   // nunca fica borrado
   let dpr = maxDpr; renderer.setPixelRatio(dpr);
   const perf = { t: 0, n: 0, sum: 0 };
   function adapt(now) {
@@ -106,7 +107,8 @@ export async function createScene(canvas, onStep = () => {}) {
     perf.t = now;
     if (perf.n < 45) return;
     const avg = perf.sum / perf.n; perf.n = perf.sum = 0;
-    const next = avg > 24 ? Math.max(.75, dpr - .25) : (avg < 14 ? Math.min(maxDpr, dpr + .25) : dpr);
+    // navegadores dentro de apps (WhatsApp, Instagram) rodam a 30 quadros/s de propósito: isso não é engasgo
+    const next = avg > 42 ? Math.max(minDpr, dpr - .25) : (avg < 20 ? Math.min(maxDpr, dpr + .25) : dpr);
     if (next !== dpr) { dpr = next; renderer.setPixelRatio(dpr); renderer.setSize(innerWidth, innerHeight, false); }
   }
   renderer.toneMapping = THREE.NoToneMapping;          // ACES desbota o vermelho para rosa
