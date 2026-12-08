@@ -1,0 +1,300 @@
+// Motor de rolagem: cada seção tem comprimento em telas (data-len). Progresso local p ∈ [0,1]
+// alimenta (a) timelines GSAP pausadas (UI) e (b) uma trilha única de keyframes do pote 3D.
+import { createScene } from './scene.js';
+
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const portrait = () => innerWidth <= 820 || innerWidth / innerHeight < 1;
+const WA = 'https://wa.me/556136863712?text=';
+const wa = (t) => WA + encodeURIComponent(t);
+
+/* ---------- conteúdo ---------- */
+const CATS = [
+  { n: 'Proteínas', d: 'Whey concentrado, isolado e proteína de carne para bater a meta do dia.', img: 'isobeef.jpg' },
+  { n: 'Creatina', d: 'Pura, em pó ou cápsula, das marcas que você já conhece.', img: 'prateleira.jpg' },
+  { n: 'Pré-treino', d: 'Energia e foco para o treino render.', img: 'pre-treino.jpg' },
+  { n: 'Termogênicos', d: 'Para quem está na fase de definição.', img: '' },
+  { n: 'Aminoácidos', d: 'Glutamina, BCAA e companhia para a recuperação.', img: 'team-as.jpg' },
+  { n: 'Vitaminas e saúde', d: 'Multivitamínicos, ômega 3 e o básico do dia a dia.', img: 'cliente-cesta.jpg' },
+];
+$('#ct-track').innerHTML = CATS.map((c, i) => `<a class="ct${c.img ? '' : ' solid'}" href="${wa(`Oi! Quero saber o preço do dia de ${c.n.toLowerCase()}.`)}">` +
+  (c.img ? `<img src="img/${c.img}" alt="" loading="lazy">` : '<span class="big" aria-hidden="true">%</span>') +
+  `<span class="num">0${i + 1}</span><h3>${c.n}</h3><p>${c.d}</p><span class="go">Pedir o preço do dia <svg><use href="#arr"/></svg></span></a>`).join('');
+
+const STORES = [['Asa Norte', '304 Norte'], ['Asa Norte', '406/407 Norte'], ['Asa Norte', '511 Norte'], ['Asa Sul', '107 Sul']];
+$('#stores').innerHTML = STORES.map(([z, n]) => `<article class="store"><span class="zone">${z}</span><h3>${n}</h3><span class="mute">Brasília, DF</span><div class="row">` +
+  `<a class="btn sm" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent('Atacadão de Suplemento ' + n.split('/')[0] + ' Brasília')}"><svg><use href="#pin"/></svg>Como chegar</a>` +
+  `<a class="btn sm ghost" href="${wa(`Oi! Quero falar com a loja da ${n}.`)}"><svg><use href="#wa"/></svg>Falar</a></div></article>`).join('');
+
+/* ---------- seções e layout ---------- */
+const secs = $$('.section').map(el => ({ el, id: el.id, len: parseFloat(el.dataset.len) || 0, top: 0, h: 0, p: -1, tl: null }));
+const byId = Object.fromEntries(secs.map(s => [s.id, s]));
+let vh = innerHeight, mob = portrait();
+function layout() {
+  vh = innerHeight; mob = portrait();
+  secs.forEach(s => { if (s.len) s.el.style.height = `${s.len * vh}px`; });
+  secs.forEach(s => { const r = s.el.getBoundingClientRect(); s.top = r.top + scrollY; s.h = r.height; });
+  buildKeys();
+}
+const span = s => Math.max(s.h - vh, vh * .5);
+const progressOf = (s, y) => clamp((y - s.top) / span(s));
+
+/* ---------- keyframes do pote ---------- */
+// co: [x, y, rx, ry, rz, s] — x/y em fração da meia-tela (−1..1), s = altura do pote / altura da tela
+// [seção, p, desktop, celular]; toda entrada com co traz as duas versões
+const KEYS = [
+  ['hero', 0, { co: [.42, .07, .06, 0, -.05, .56], b: 0, c1: 0, c2: 0, lock: 0 }, { co: [0, .4, .06, 0, -.05, .34] }],
+  ['preco', 0, { co: [.42, .07, .06, 0, -.05, .56] }, { co: [0, .4, .06, 0, -.05, .34] }],
+  ['preco', .14, { co: [0, -.2, .55, 0, .18, .44] }, { co: [0, .3, .55, 0, .18, .34] }],
+  ['preco', .3, { co: [0, -.2, 0, 0, 0, .46], lock: .6 }, { co: [0, .3, 0, 0, 0, .36] }],
+  ['preco', .9, { co: [0, -.2, 0, 0, 0, .46] }, { co: [0, .3, 0, 0, 0, .36] }],
+  ['prateleira', .02, { co: [0, -.2, 1.2, 0, .5, 0], lock: 0 }, { co: [0, .3, 1.2, 0, .5, 0] }],
+  ['prateleira', 1, { co: [.5, 0, 0, 0, 0, 0] }, { co: [0, .45, 0, 0, 0, 0] }],
+  ['porque', .05, { co: [.5, 0, 0, 0, 0, .58], lock: .6 }, { co: [0, .45, 0, 0, 0, .3] }],
+  ['porque', .12, { b: 1 }],
+  ['porque', .3, { b: 1, co: [.5, 0, 0, 0, 0, .58] }, { co: [0, .45, 0, 0, 0, .3] }],
+  ['porque', .38, { b: 0, co: [.18, -.08, 0, 0, 0, .42] }, { co: [0, .1, 0, 0, 0, .26] }],
+  ['porque', .64, { co: [.18, -.08, 0, 0, 0, .42] }, { co: [0, .1, 0, 0, 0, .26] }],
+  ['porque', .72, { co: [.08, .25, 0, 0, 0, .36] }, { co: [0, .1, 0, 0, 0, 0] }],
+  ['porque', .95, { co: [.08, .25, 0, 0, 0, .36] }, { co: [0, .1, 0, 0, 0, 0] }],
+  ['leve3', .1, { co: [.04, -.12, 0, 0, 0, .34], lock: 1 }, { co: [-.64, .42, 0, 0, 0, .17] }],
+  ['leve3', .25, { c1: 1 }],
+  ['leve3', .42, { c2: 1 }],
+  ['leve3', .92, { c1: 1, c2: 1, co: [.04, -.12, 0, 0, 0, .34] }, { co: [-.64, .42, 0, 0, 0, .17] }],
+  ['categorias', .04, { c1: 0, c2: 0, lock: 0, co: [.04, -.12, 0, 0, 0, 0] }, { co: [-.64, .42, 0, 0, 0, 0] }],
+  ['categorias', .92, { co: [0, -.09, 0, 0, 0, 0] }, { co: [0, .49, 0, 0, 0, 0] }],
+  ['objetivo', .04, { co: [0, -.09, 0, 0, 0, .38], lock: 1 }, { co: [0, .49, 0, 0, 0, .3] }],
+  ['objetivo', .9, { co: [0, -.09, 0, 0, 0, .38] }, { co: [0, .49, 0, 0, 0, .3] }],
+  ['objetivo', 1, { co: [0, -.09, 0, 0, 0, 0], lock: 0 }, { co: [0, .49, 0, 0, 0, 0] }],
+];
+const CLONES = { d: { B: [.41, -.12, .34], C: [.78, -.12, .34] }, m: { B: [0, .42, .17], C: [.64, .42, .17] } };
+let track = [];
+function buildKeys() {
+  let prev = {};
+  track = KEYS.map(([id, p, v, vm]) => {
+    const s = byId[id];
+    prev = JSON.parse(JSON.stringify({ ...prev, ...v, ...(mob && vm ? vm : {}) }));
+    return { y: s.top + p * span(s), v: prev };
+  });
+}
+const ease = t => t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+function sample(y) {
+  let i = 0; while (i < track.length - 1 && track[i + 1].y <= y) i++;
+  const a = track[i], b = track[Math.min(i + 1, track.length - 1)];
+  const t = b.y > a.y ? ease(clamp((y - a.y) / (b.y - a.y))) : 0;
+  const out = {};
+  for (const k in a.v) {
+    const va = a.v[k], vb = b.v[k] ?? va;
+    out[k] = Array.isArray(va) ? va.map((x, j) => x + (vb[j] - x) * t) : va + (vb - va) * t;
+  }
+  return out;
+}
+
+/* ---------- timelines de UI (duração 1 = seção inteira) ---------- */
+const T = () => gsap.timeline({ paused: true, defaults: { ease: 'power2.out', duration: .06 } });
+const inn = (tl, sel, at, d = {}) => tl.fromTo(sel, { opacity: 0, y: 40, ...d.from }, { opacity: 1, y: 0, ...d.to }, at);
+const out = (tl, sel, at) => tl.to(sel, { opacity: 0, y: -30, duration: .04 }, at);
+// Rolagem decide QUAL é a cena; a transição roda sozinha, inteira, por tempo — nada fica parado pela metade.
+// Presos à rolagem só ficam os movimentos contínuos (palavra que atravessa, faixa de categorias, pote).
+let TRIG = [];
+const trig = (sec, sel, a, b, opt = {}) => TRIG.push({ sec, sel, a, b, opt, on: null });
+function buildTimelines() {
+  secs.forEach(s => s.tl && s.tl.kill());
+  byId.hero.tl = T().to('.hero-copy, .hero-card, #hint', { opacity: 0, y: -70, duration: .55, ease: 'power1.in' }, .1)
+    .to('#bw-hero', { opacity: 0, duration: .5 }, .2);
+  byId.prateleira.tl = T().fromTo('#pt-big', { x: 0 }, { x: () => -$('#pt-big').scrollWidth, ease: 'none', duration: .96 }, .02);
+  byId.categorias.tl = T().fromTo('#ct-track', { x: () => innerWidth * .3 }, { x: () => -($('#ct-track').scrollWidth - innerWidth + Math.max(innerWidth * .05, 18)), ease: 'none', duration: .86 }, .06);
+
+  TRIG.forEach(t => gsap.killTweensOf(t.sel)); TRIG = [];
+  trig('preco', '#pc-head', 0, 1.01);
+  if (mob) { trig('preco', '#st1', .28, .5); trig('preco', '#st2', .5, .71); trig('preco', '#st3', .71, 1.01); }
+  else { trig('preco', '#st1', .26, 1.01); trig('preco', '#st2', .34, 1.01); trig('preco', '#st3', .42, 1.01); trig('preco', '#pc-hint', .5, 1.01); }
+  trig('prateleira', '#pt-frame', 0, 1.01, { scale: true }); trig('prateleira', '#pt-small', 0, 1.01);
+  trig('porque', '#pq-panel', 0, 1.01);
+  [[0, .35], [.35, .66], [.66, 1.01]].forEach(([a, b], i) => trig('porque', `.pq-item[data-i="${i}"]`, a, b));
+  trig('porque', '#pq-tag', .07, .34, { pop: true });
+  trig('porque', '#pq-chat p', .38, .65, { stagger: .35 });
+  trig('porque', '#pq-map', .68, 1.01, { map: true });
+  trig('leve3', '#lv-copy > *', 0, 1.01, { stagger: .07 });
+  trig('leve3', '#lv-eq > *', .18, 1.01, { stagger: .12 });
+  trig('categorias', '#ct-head', 0, 1.01);
+  trig('objetivo', '#ob-head', 0, 1.01); trig('objetivo', '#ob-form', 0, 1.01);
+  trig('objetivo', '#bw-obj', .02, .97, { fade: true });
+  TRIG.forEach(t => gsap.set(t.sel, { opacity: 0, y: t.opt.fade ? 0 : 40, ...(t.opt.pop ? { rotate: -6, scale: .6 } : {}), ...(t.opt.scale ? { scale: .9 } : {}) }));
+  gsap.set('#pq-chat', { opacity: 1 });
+  galIdx = -1;
+}
+function runTriggers() {
+  for (const t of TRIG) {
+    const p = byId[t.sec].p, on = p >= t.a && p < t.b;
+    if (on === t.on) continue; t.on = on;
+    if (on) {
+      gsap.to(t.sel, { opacity: 1, y: 0, scale: 1, duration: t.opt.pop ? .6 : .8, ease: t.opt.pop ? 'back.out(2.2)' : 'power3.out', stagger: t.opt.stagger || 0, overwrite: true });
+      if (t.opt.map) {
+        gsap.fromTo('#pq-map .route', { strokeDashoffset: 100 }, { strokeDashoffset: 0, duration: 1.4, delay: .3, ease: 'power1.inOut', overwrite: true });
+        gsap.fromTo('#pq-map .home', { scale: 0, transformOrigin: '50% 50%' }, { scale: 1, duration: .6, delay: 1.5, ease: 'back.out(3)', overwrite: true });
+      }
+    } else {
+      gsap.to(t.sel, { opacity: 0, y: t.opt.fade ? 0 : (p < t.a ? 40 : -30), duration: .45, ease: 'power2.in', stagger: 0, overwrite: true });
+    }
+  }
+  // galeria: troca de foto inteira por tempo assim que a rolagem passa do ponto
+  const n = $$('#pt-track figure').length, step = .7 / (n - 1), p = byId.prateleira.p;
+  let idx = 0; for (let i = 1; i < n; i++) if (p >= .14 + (i - 1) * step + .02) idx = i;
+  if (idx !== galIdx) {
+    galIdx = idx;
+    gsap.to('#pt-track', { xPercent: -100 * idx, duration: 1.05, ease: 'power3.inOut', overwrite: true });
+    $('#pt-count').textContent = `0${idx + 1} / 0${n}`;
+  }
+}
+let galIdx = -1;
+
+/* ---------- interações ---------- */
+let scene = null;
+const hover = { x: 0, y: 0, tx: 0, ty: 0 };
+// tampa: abre ao passar o mouse (ou ao tocar, no celular) e fecha ao sair
+const lidState = { open: 0, want: 0 };
+function setOpen(v) {
+  if (v === lidState.want) return; lidState.want = v;
+  gsap.to(lidState, { open: v, duration: v ? .75 : .55, ease: v ? 'back.out(1.4)' : 'power3.inOut', overwrite: true });
+}
+addEventListener('pointermove', e => {
+  if (!scene || e.pointerType === 'touch') return;
+  const on = scene.hit(e.clientX, e.clientY);
+  setOpen(on ? 1 : 0);
+  document.body.style.cursor = on ? 'pointer' : '';
+}, { passive: true });
+document.documentElement.addEventListener('mouseleave', () => setOpen(0));
+addEventListener('pointerdown', e => {
+  if (!scene || e.pointerType === 'mouse' || e.target.closest('a,button,input,label,.ct')) return;
+  if (scene.hit(e.clientX, e.clientY)) setOpen(lidState.want ? 0 : 1); else setOpen(0);
+});
+addEventListener('scroll', () => { if (lidState.want && matchMedia('(hover: none)').matches) setOpen(0); }, { passive: true });
+addEventListener('pointermove', e => {
+  const p = byId.preco.p;
+  if (!scene || mob || p < .3 || p > .9 || e.pointerType === 'touch') { hover.tx = hover.ty = 0; return; }
+  const on = scene.hit(e.clientX, e.clientY);
+  hover.tx = on ? (e.clientX / innerWidth - .5) * 2 : 0; hover.ty = on ? (e.clientY / innerHeight - .5) * 2 : 0;
+});
+
+// objetivo no rótulo
+const obIn = $('#ob-in'), obGo = $('#ob-go');
+function setGoal(v) {
+  const t = (v || '').trim() || 'Meu objetivo';
+  scene && scene.setLine(t);
+  $('#bw-obj').textContent = t.toUpperCase();
+  obGo.href = wa(`Oi, Atacadão! Meu objetivo é ${t.toLowerCase()}. Podem me ajudar a montar meu kit de suplementos?`);
+  $$('.chip').forEach(c => c.classList.toggle('on', c.dataset.v.toLowerCase() === t.toLowerCase()));
+}
+obIn.addEventListener('input', () => setGoal(obIn.value));
+$$('.chip').forEach(c => c.addEventListener('click', () => { obIn.value = c.dataset.v; setGoal(c.dataset.v); }));
+setGoal(obIn.value);
+
+// menu do celular
+const menuBtn = $('#menu-btn');
+menuBtn.addEventListener('click', () => { const o = document.body.classList.toggle('menu-open'); menuBtn.textContent = o ? 'Fechar' : 'Menu'; menuBtn.setAttribute('aria-expanded', o); });
+$$('#mmenu a').forEach(a => a.addEventListener('click', () => { document.body.classList.remove('menu-open'); menuBtn.textContent = 'Menu'; menuBtn.setAttribute('aria-expanded', false); }));
+addEventListener('keydown', e => { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) menuBtn.click(); });
+
+/* ---------- rolagem suave + loop ---------- */
+const lenis = (!RM && window.Lenis) ? new Lenis({ lerp: .09, smoothWheel: true }) : null;
+$$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+  const t = $(a.getAttribute('href')); if (!t) return; e.preventDefault();
+  if (!lenis) return t.scrollIntoView();
+  const y = Math.round(t.getBoundingClientRect().top + scrollY); autoTo = y;
+  lenis.scrollTo(y, { duration: 1.8, onComplete: () => { autoTo = null; } });
+}));
+
+/* ---------- rolagem que continua sozinha até a próxima cena ---------- */
+// pontos de parada: onde cada cena está completa. Parou no meio do caminho → segue suave até o próximo.
+const STOPS_D = [['hero', 0], ['preco', .62], ['prateleira', .1], ['prateleira', .245], ['prateleira', .385], ['prateleira', .525], ['prateleira', .665], ['prateleira', .805],
+  ['porque', .2], ['porque', .5], ['porque', .84], ['leve3', .6], ['categorias', .2], ['categorias', .55], ['categorias', .9], ['objetivo', .5], ['time', 0]];
+const STOPS_M = STOPS_D.flatMap(s => s[0] === 'preco' ? [['preco', .4], ['preco', .6], ['preco', .82]] : [s]);
+const stopY = () => (mob ? STOPS_M : STOPS_D).map(([id, p]) => Math.round(byId[id].top + (id === 'time' ? 0 : p * span(byId[id]))));
+let dir = 1, idleT = 0, autoTo = null;
+function glide() {
+  if (!lenis || autoTo !== null || document.body.classList.contains('menu-open')) return;
+  const y = scrollY, ys = stopY(), last = ys[ys.length - 1];
+  if (y > last + 4) return;                                   // depois das cenas, rolagem livre
+  if (ys.some(v => Math.abs(v - y) < 6)) return;              // já está numa cena completa
+  const next = dir > 0 ? ys.find(v => v > y) : [...ys].reverse().find(v => v < y);
+  if (next === undefined) return;
+  autoTo = next;
+  const d = Math.abs(next - y) / vh;
+  lenis.scrollTo(next, { duration: clamp(.7 + d * .45, .8, 2.2), easing: t => 1 - Math.pow(1 - t, 3), onComplete: () => { autoTo = null; } });
+}
+if (lenis) {
+  lenis.on('scroll', ({ direction }) => {
+    if (direction) dir = direction;
+    clearTimeout(idleT);
+    if (autoTo !== null && Math.abs(scrollY - autoTo) < 2) autoTo = null;
+    idleT = setTimeout(glide, 220);
+  });
+  // a pessoa mexeu de novo: devolve o controle na hora
+  ['wheel', 'touchstart', 'keydown'].forEach(ev => addEventListener(ev, () => { if (autoTo !== null) { autoTo = null; } }, { passive: true }));
+}
+
+const NAV = { hero: 'hero', preco: 'hero', prateleira: 'hero', porque: 'hero', leve3: 'leve3', categorias: 'categorias', objetivo: 'categorias', time: 'lojas', lojas: 'lojas', contato: 'lojas' };
+let activeNav = '';
+function updateNav(y) {
+  let cur = 'hero'; for (const s of secs) if (y + vh * .5 >= s.top) cur = NAV[s.id] || cur;
+  if (cur === activeNav) return; activeNav = cur;
+  $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.sec === cur));
+  const a = $(`#nav a[data-sec="${cur}"]`), line = $('#nav-line');
+  if (a && line) { line.style.width = a.offsetWidth - 28 + 'px'; line.style.transform = `translateX(${a.offsetLeft + 14}px)`; }
+}
+
+let blurIn = 1, lastIdx = -1, spin = 0;
+const clock = { t0: performance.now() };
+function frame(time) {
+  lenis && lenis.raf(time);
+  const y = scrollY, max = Math.max(1, document.documentElement.scrollHeight - vh);
+  secs.forEach(s => {
+    const p = progressOf(s, y);
+    if (s.tl && p !== s.p) s.tl.progress(p);
+    s.p = p;
+  });
+  // contador da galeria e pontos do painel
+  runTriggers();
+  const pp = byId.porque.p, di = pp < .35 ? 0 : pp < .66 ? 1 : 2;
+  $$('.pq-dots i').forEach((d, j) => d.classList.toggle('on', j === di));
+  $('#hero .stick').style.visibility = byId.hero.p > .99 ? 'hidden' : '';
+  const bar = $('#si-bar'); bar.style.transform = `translateY(${(y / max) * (vh - bar.offsetHeight)}px)`;
+  updateNav(y);
+  document.body.classList.toggle('solid', y > byId.time.top - 90);
+  document.body.classList.toggle('hide-wa', mob && byId.objetivo.p > 0 && byId.objetivo.p < 1);
+  if (scene) {
+    const st = sample(y), S = scene.S;
+    hover.x += (hover.tx - hover.x) * .08; hover.y += (hover.ty - hover.y) * .08;
+    const lock = st.lock ?? 0, dt = Math.min(.05, (time - (clock.last || time)) / 1000); clock.last = time;
+    spin += ((RM ? 0 : dt * .32) + (y - (clock.y ?? y)) * .0011) * (1 - lock); clock.y = y;
+    const facing = Math.round((spin + Math.PI / 2) / Math.PI) * Math.PI - Math.PI / 2;  // painel do rótulo de frente
+    spin += (facing - spin) * .08 * lock;
+    S.spin = spin;
+    S.co = st.co; S.b = st.b; S.c1 = st.c1; S.c2 = st.c2;
+    const C = mob ? CLONES.m : CLONES.d; S.B = C.B; S.C = C.C;
+    S.hover = [hover.x, hover.y]; S.open = lidState.open;
+    $('#gl').style.filter = blurIn > .01 ? `blur(${blurIn * 22}px)` : '';
+    $('#glow').style.setProperty('--gx', `${50 + st.co[0] * 50}%`);
+    scene.render();
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- preloader → foco ---------- */
+const bar = $('#pl-bar'), pct = $('#pl-pct'), loader = { p: 0 };
+const toLoad = (v) => gsap.to(loader, { p: v, duration: .45, onUpdate: () => { bar.style.strokeDashoffset = 326.7 * (1 - loader.p); pct.textContent = Math.round(loader.p * 100); } });
+
+layout(); buildTimelines();
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const was = mob; layout(); if (was !== mob) buildTimelines(); else TRIG.forEach(t => t.on = null), secs.forEach(s => s.tl && s.tl.invalidate()); secs.forEach(s => s.p = -1); }, 120); });
+await document.fonts.ready.catch(() => {});
+try { scene = await createScene($('#gl'), v => toLoad(v * .9)); setGoal(obIn.value); }
+catch (err) { console.warn('WebGL indisponível — seguindo sem 3D', err); document.body.classList.add('no3d'); }
+requestAnimationFrame(frame);
+await toLoad(1);
+gsap.timeline()
+  .to('#preloader', { opacity: 0, duration: .8, ease: 'power2.inOut', onComplete: () => $('#preloader').remove() }, .15)
+  .to({ v: 1 }, { v: 0, duration: 1.6, ease: 'power3.out', onUpdate() { blurIn = this.targets()[0].v; } }, .25)
+  .add(() => document.body.classList.remove('is-loading'), .8)
+  .fromTo('#hero .reveal, #top', { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 1, stagger: .07, ease: 'power3.out', clearProps: 'transform,opacity' }, .7);
