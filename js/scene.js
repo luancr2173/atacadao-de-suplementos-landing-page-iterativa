@@ -97,7 +97,7 @@ const lathe = (P, seg = 96) => { const g = new THREE.LatheGeometry(P.map(([x, y]
 
 export async function createScene(canvas, onStep = () => {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  const dpr = Math.min(devicePixelRatio, innerWidth < 768 ? 1.5 : 2);
+  const dpr = Math.min(devicePixelRatio, innerWidth < 768 ? 1.25 : 2);
   renderer.setPixelRatio(dpr);
   renderer.toneMapping = THREE.NoToneMapping;          // ACES desbota o vermelho para rosa
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -193,8 +193,13 @@ export async function createScene(canvas, onStep = () => {}) {
     p.root.rotation.set(rx, ry, rz);
     p.root.scale.setScalar(Math.max(sc, .0001));
   }
+  let wasHidden = false;
   function render() {
     const [x, y, rx, ry, rz, s] = S.co;
+    // pote fora de cena: limpa uma vez e para de desenhar (alivia o celular na galeria e nas categorias)
+    const hidden = s < .002 && S.c1 * S.B[2] < .002 && S.c2 * S.C[2] < .002;
+    if (hidden && wasHidden) return;
+    wasHidden = hidden;
     const o = S.open;
     place(main, x, y - o * .12, rx + S.hover[1] * .3 + o * .42, ry + S.spin, rz - S.hover[0] * .3, s);
     // tampa: sobe, recua e inclina para trás, mostrando o pó

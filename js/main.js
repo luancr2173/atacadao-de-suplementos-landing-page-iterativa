@@ -30,9 +30,12 @@ $('#stores').innerHTML = STORES.map(([z, n]) => `<article class="store"><span cl
 /* ---------- seções e layout ---------- */
 const secs = $$('.section').map(el => ({ el, id: el.id, len: parseFloat(el.dataset.len) || 0, top: 0, h: 0, p: -1, tl: null }));
 const byId = Object.fromEntries(secs.map(s => [s.id, s]));
-let vh = innerHeight, mob = portrait();
+const TOUCH = matchMedia('(hover: none) and (pointer: coarse)').matches;
+let vh = innerHeight, mob = portrait(), lastW = innerWidth;
 function layout() {
-  vh = innerHeight; mob = portrait();
+  // no celular a altura só muda quando muda a largura (girar a tela); a barra de endereço não mexe no layout
+  if (!TOUCH || innerWidth !== lastW || !vh) vh = innerHeight;
+  lastW = innerWidth; mob = portrait();
   secs.forEach(s => { if (s.len) s.el.style.height = `${s.len * vh}px`; });
   secs.forEach(s => { const r = s.el.getBoundingClientRect(); s.top = r.top + scrollY; s.h = r.height; });
   buildKeys();
@@ -92,7 +95,7 @@ function sample(y) {
 }
 
 /* ---------- timelines de UI (duração 1 = seção inteira) ---------- */
-const T = () => gsap.timeline({ paused: true, defaults: { ease: 'power2.out', duration: .06 } });
+const T = () => gsap.timeline({ paused: true, defaults: { ease: 'power2.out', duration: .06 } }).set({}, {}, 1);
 const inn = (tl, sel, at, d = {}) => tl.fromTo(sel, { opacity: 0, y: 40, ...d.from }, { opacity: 1, y: 0, ...d.to }, at);
 const out = (tl, sel, at) => tl.to(sel, { opacity: 0, y: -30, duration: .04 }, at);
 // Rolagem decide QUAL é a cena; a transição roda sozinha, inteira, por tempo — nada fica parado pela metade.
@@ -209,30 +212,78 @@ $$('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
 /* ---------- rolagem que continua sozinha até a próxima cena ---------- */
 // pontos de parada: onde cada cena está completa. Parou no meio do caminho → segue suave até o próximo.
 const STOPS_D = [['hero', 0], ['preco', .62], ['prateleira', .1], ['prateleira', .245], ['prateleira', .385], ['prateleira', .525], ['prateleira', .665], ['prateleira', .805],
-  ['porque', .2], ['porque', .5], ['porque', .84], ['leve3', .6], ['categorias', .2], ['categorias', .55], ['categorias', .9], ['objetivo', .5], ['time', 0]];
+  ['porque', .2], ['porque', .5], ['porque', .84], ['leve3', .6], ['categorias', 'cards'], ['objetivo', .5], ['time', 0]];
 const STOPS_M = STOPS_D.flatMap(s => s[0] === 'preco' ? [['preco', .4], ['preco', .6], ['preco', .82]] : [s]);
-const stopY = () => (mob ? STOPS_M : STOPS_D).map(([id, p]) => Math.round(byId[id].top + (id === 'time' ? 0 : p * span(byId[id]))));
-let dir = 1, idleT = 0, autoTo = null;
+// faixa de categorias: posição x da faixa em função do progresso p (mesma conta da timeline)
+const CT = { p0: .06, p1: .92 };
+const ctX0 = () => innerWidth * .3, ctX1 = () => -($('#ct-track').scrollWidth - innerWidth + Math.max(innerWidth * .05, 18));
+const ctRatio = () => span(byId.categorias) * (CT.p1 - CT.p0) / (ctX0() - ctX1());   // px de rolagem por px de arraste
+function cardStops() {   // p em que cada card encosta na margem esquerda
+  const cards = $$('#ct-track .ct'); if (!cards.length) return [.2];
+  const step = cards[1] ? cards[1].offsetLeft - cards[0].offsetLeft : cards[0].offsetWidth, x0 = ctX0(), x1 = ctX1();
+  const ps = cards.map((_, i) => CT.p0 + (CT.p1 - CT.p0) * (x0 - Math.max(-i * step, x1)) / (x0 - x1));
+  return ps.filter((p, i) => i === 0 || p - ps[i - 1] > .01);
+}
+const stopY = () => (mob ? STOPS_M : STOPS_D).flatMap(([id, p]) => p === 'cards' ? cardStops().map(q => [id, q]) : [[id, p]])
+  .map(([id, p]) => Math.round(byId[id].top + (id === 'time' ? 0 : p * span(byId[id]))));
+let dir = 1, idleT = 0, autoTo = null, touching = false, forceDir = 0;
+function cancelGlide() { clearTimeout(idleT); if (autoTo !== null && lenis) { lenis.stop(); lenis.start(); } autoTo = null; }
 function glide() {
-  if (!lenis || autoTo !== null || document.body.classList.contains('menu-open')) return;
+  if (!lenis || touching || autoTo !== null || document.body.classList.contains('menu-open')) return;
   const y = scrollY, ys = stopY(), last = ys[ys.length - 1];
   if (y > last + 4) return;                                   // depois das cenas, rolagem livre
   if (ys.some(v => Math.abs(v - y) < 6)) return;              // já está numa cena completa
-  const next = dir > 0 ? ys.find(v => v > y) : [...ys].reverse().find(v => v < y);
+  const d0 = forceDir || dir; forceDir = 0;
+  const next = d0 > 0 ? ys.find(v => v > y) : [...ys].reverse().find(v => v < y);
   if (next === undefined) return;
   autoTo = next;
   const d = Math.abs(next - y) / vh;
-  lenis.scrollTo(next, { duration: clamp(.7 + d * .45, .8, 2.2), easing: t => 1 - Math.pow(1 - t, 3), onComplete: () => { autoTo = null; } });
+  lenis.scrollTo(next, { duration: TOUCH ? clamp(.55 + d * .3, .6, 1.4) : clamp(.7 + d * .45, .8, 2.2), easing: t => 1 - Math.pow(1 - t, 3), onComplete: () => { autoTo = null; } });
 }
 if (lenis) {
   lenis.on('scroll', ({ direction }) => {
     if (direction) dir = direction;
     clearTimeout(idleT);
     if (autoTo !== null && Math.abs(scrollY - autoTo) < 2) autoTo = null;
-    idleT = setTimeout(glide, 220);
+    if (!touching) idleT = setTimeout(glide, TOUCH ? 260 : 220);
   });
   // a pessoa mexeu de novo: devolve o controle na hora
-  ['wheel', 'touchstart', 'keydown'].forEach(ev => addEventListener(ev, () => { if (autoTo !== null) { autoTo = null; } }, { passive: true }));
+  addEventListener('touchstart', () => { touching = true; cancelGlide(); }, { passive: true });
+  addEventListener('touchend', () => { touching = false; clearTimeout(idleT); idleT = setTimeout(glide, 320); }, { passive: true });
+  addEventListener('touchcancel', () => { touching = false; }, { passive: true });
+  ['wheel', 'keydown'].forEach(ev => addEventListener(ev, () => { if (autoTo !== null) cancelGlide(); }, { passive: true }));
+}
+
+/* ---------- categorias: arrastar para o lado (dedo ou mouse) move a faixa ---------- */
+{
+  const tr = $('#ct-track'); let drag = null, moved = false;
+  const yNow = () => (lenis ? lenis.scroll : scrollY);
+  const go = (y) => lenis ? lenis.scrollTo(y, { immediate: true }) : scrollTo(0, y);
+  const start = (x, y) => { drag = { x, y, sy: yNow(), mode: null }; moved = false; };
+  const move = (x, y, e) => {
+    if (!drag) return;
+    const dx = x - drag.x, dy = y - drag.y;
+    if (!drag.mode && Math.hypot(dx, dy) > 6) drag.mode = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    if (drag.mode !== 'x') return;
+    if (e.cancelable) e.preventDefault();
+    moved = true; touching = true; cancelGlide();
+    const s = byId.categorias, lo = s.top + CT.p0 * span(s) - 2, hi = s.top + CT.p1 * span(s) + 2;
+    const ny = clamp(drag.sy - dx * ctRatio(), lo, hi);
+    drag.dir = dx < 0 ? 1 : -1; go(ny);
+  };
+  const end = () => {
+    if (!drag) return; const wasX = drag.mode === 'x'; if (wasX) forceDir = drag.dir || 0; drag = null; touching = false;
+    tr.classList.remove('dragging');
+    if (wasX) { clearTimeout(idleT); idleT = setTimeout(glide, 60); }
+  };
+  tr.addEventListener('touchstart', e => start(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+  tr.addEventListener('touchmove', e => move(e.touches[0].clientX, e.touches[0].clientY, e), { passive: false });
+  tr.addEventListener('touchend', end); tr.addEventListener('touchcancel', end);
+  tr.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || e.button) return; start(e.clientX, e.clientY); tr.classList.add('dragging'); });
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse' && drag) move(e.clientX, e.clientY, e); });
+  addEventListener('pointerup', e => { if (e.pointerType === 'mouse') end(); });
+  tr.addEventListener('click', e => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+  tr.addEventListener('dragstart', e => e.preventDefault());
 }
 
 const NAV = { hero: 'hero', preco: 'hero', prateleira: 'hero', porque: 'hero', leve3: 'leve3', categorias: 'categorias', objetivo: 'categorias', time: 'lojas', lojas: 'lojas', contato: 'lojas' };
@@ -245,7 +296,8 @@ function updateNav(y) {
   if (a && line) { line.style.width = a.offsetWidth - 28 + 'px'; line.style.transform = `translateX(${a.offsetLeft + 14}px)`; }
 }
 
-let blurIn = 1, lastIdx = -1, spin = 0;
+let blurIn = 1, lastIdx = -1, spin = 0, lastDi = -1;
+const DOTS = $$('.pq-dots i'), HERO = $('#hero .stick');
 const clock = { t0: performance.now() };
 function frame(time) {
   lenis && lenis.raf(time);
@@ -258,8 +310,8 @@ function frame(time) {
   // contador da galeria e pontos do painel
   runTriggers();
   const pp = byId.porque.p, di = pp < .35 ? 0 : pp < .66 ? 1 : 2;
-  $$('.pq-dots i').forEach((d, j) => d.classList.toggle('on', j === di));
-  $('#hero .stick').style.visibility = byId.hero.p > .99 ? 'hidden' : '';
+  if (di !== lastDi) { lastDi = di; DOTS.forEach((d, j) => d.classList.toggle('on', j === di)); }
+  const hv = byId.hero.p > .99 ? 'hidden' : ''; if (HERO.style.visibility !== hv) HERO.style.visibility = hv;
   const bar = $('#si-bar'); bar.style.transform = `translateY(${(y / max) * (vh - bar.offsetHeight)}px)`;
   updateNav(y);
   document.body.classList.toggle('solid', y > byId.time.top - 90);
@@ -287,7 +339,7 @@ const bar = $('#pl-bar'), pct = $('#pl-pct'), loader = { p: 0 };
 const toLoad = (v) => gsap.to(loader, { p: v, duration: .45, onUpdate: () => { bar.style.strokeDashoffset = 326.7 * (1 - loader.p); pct.textContent = Math.round(loader.p * 100); } });
 
 layout(); buildTimelines();
-let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { const was = mob; layout(); if (was !== mob) buildTimelines(); else TRIG.forEach(t => t.on = null), secs.forEach(s => s.tl && s.tl.invalidate()); secs.forEach(s => s.p = -1); }, 120); });
+let rz; addEventListener('resize', () => { if (TOUCH && innerWidth === lastW) return; clearTimeout(rz); rz = setTimeout(() => { const was = mob; layout(); if (was !== mob) buildTimelines(); else TRIG.forEach(t => t.on = null), secs.forEach(s => s.tl && s.tl.invalidate()); secs.forEach(s => s.p = -1); }, 120); });
 await document.fonts.ready.catch(() => {});
 try { scene = await createScene($('#gl'), v => toLoad(v * .9)); setGoal(obIn.value); }
 catch (err) { console.warn('WebGL indisponível — seguindo sem 3D', err); document.body.classList.add('no3d'); }
