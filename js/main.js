@@ -167,11 +167,24 @@ addEventListener('pointermove', e => {   // só o cursor avisa que dá para clic
   const over = !e.target.closest('a,button,input,label,.ct') && scene.hit(e.clientX, e.clientY);
   document.body.style.cursor = over ? 'pointer' : '';
 }, { passive: true });
-addEventListener('click', e => {
-  if (!scene || e.target.closest('a,button,input,label,.ct,#mmenu')) return;
+const SKIP = 'a,button,input,label,.ct,#mmenu';
+let lastTap = 0;
+addEventListener('click', e => {           // mouse (e teclados/leitores que geram clique)
+  if (!scene || performance.now() - lastTap < 700 || e.target.closest(SKIP)) return;
   if (scene.hit(e.clientX, e.clientY)) setOpen(lidState.want ? 0 : 1);
 });
-addEventListener('scroll', () => { if (lidState.want && matchMedia('(hover: none)').matches) setOpen(0); }, { passive: true });
+// toque: o Safari do iPhone não gera "click" fora de links/botões, então o toque é lido direto
+let tap = null;
+addEventListener('touchstart', e => { const t = e.touches[0]; tap = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, t: performance.now(), sy: scrollY } : null; }, { passive: true });
+addEventListener('touchend', e => {
+  const t0 = tap; tap = null;
+  if (!scene || !t0 || e.target.closest(SKIP)) return;
+  const t = e.changedTouches[0];
+  if (Math.hypot(t.clientX - t0.x, t.clientY - t0.y) > 12 || performance.now() - t0.t > 450 || Math.abs(scrollY - t0.sy) > 12) return;
+  if (scene.hit(t0.x, t0.y)) { lastTap = performance.now(); openAtY = scrollY; setOpen(lidState.want ? 0 : 1); }
+}, { passive: true });
+let openAtY = 0;
+addEventListener('scroll', () => { if (lidState.want && TOUCH && Math.abs(scrollY - openAtY) > innerHeight * .25) setOpen(0); }, { passive: true });
 addEventListener('pointermove', e => {
   const p = byId.preco.p;
   if (!scene || mob || p < .3 || p > .9 || e.pointerType === 'touch') { hover.tx = hover.ty = 0; return; }
@@ -246,8 +259,9 @@ if (lenis) {
     if (!touching) idleT = setTimeout(glide, TOUCH ? 260 : 220);
   });
   // a pessoa mexeu de novo: devolve o controle na hora
-  addEventListener('touchstart', () => { touching = true; cancelGlide(); }, { passive: true });
-  addEventListener('touchend', () => { touching = false; clearTimeout(idleT); idleT = setTimeout(glide, 320); }, { passive: true });
+  let ty0 = 0;
+  addEventListener('touchstart', e => { touching = true; ty0 = scrollY; cancelGlide(); }, { passive: true });
+  addEventListener('touchend', () => { touching = false; clearTimeout(idleT); if (Math.abs(scrollY - ty0) > 8) idleT = setTimeout(glide, 320); }, { passive: true });
   addEventListener('touchcancel', () => { touching = false; }, { passive: true });
   ['wheel', 'keydown'].forEach(ev => addEventListener(ev, () => { if (autoTo !== null) cancelGlide(); }, { passive: true }));
 }
